@@ -2,6 +2,7 @@ import { useState } from "react";
 import { SHOP_TYPES } from "./shopTypes";
 import { searchShops } from "./googlePlaces";
 import { downloadCSV } from "./csv";
+import { qualifyLeads, adLibraryUrl } from "./qualify";
 
 export default function App() {
   const [location, setLocation] = useState("");
@@ -13,6 +14,8 @@ export default function App() {
   const [filterQuery, setFilterQuery] = useState("");
   const [strictArea, setStrictArea] = useState(true);
   const [searchedLocation, setSearchedLocation] = useState("");
+  const [qualifying, setQualifying] = useState("");
+  const [hotOnly, setHotOnly] = useState(false);
 
   async function handleSearch(e) {
     e.preventDefault();
@@ -34,6 +37,20 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleQualify(leads) {
+    setQualifying(`Qualifying 0/${leads.length}…`);
+    const scored = await qualifyLeads(leads, SHOP_TYPES[typeIndex], (done, total) =>
+      setQualifying(`Qualifying ${done}/${total}…`)
+    );
+    // Only the visible (area-filtered) leads get enriched, so merge them back
+    // instead of replacing — toggling "strict area" off must not lose the rest.
+    const byId = new Map(scored.map((r) => [r.id, r]));
+    setResults((prev) =>
+      prev.map((r) => byId.get(r.id) ?? r).sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
+    );
+    setQualifying("");
   }
 
   return (
@@ -88,14 +105,18 @@ export default function App() {
           : results;
 
         // Search bar filter
+        const tierFiltered = hotOnly
+          ? areaFiltered.filter((r) => r.tier === "Hot" || r.tier === "Warm")
+          : areaFiltered;
+
         const fq = filterQuery.toLowerCase();
         const filtered = fq
-          ? areaFiltered.filter((r) =>
+          ? tierFiltered.filter((r) =>
               (r.name || "").toLowerCase().includes(fq) ||
               (r.address || "").toLowerCase().includes(fq) ||
               (r.phone || "").toLowerCase().includes(fq)
             )
-          : areaFiltered;
+          : tierFiltered;
 
         return (
           <>
@@ -110,6 +131,21 @@ export default function App() {
                   />
                   Strict area only
                 </label>
+                <label className="area-toggle">
+                  <input
+                    type="checkbox"
+                    checked={hotOnly}
+                    onChange={(e) => setHotOnly(e.target.checked)}
+                  />
+                  Hot + Warm only
+                </label>
+                <button
+                  className="ghost"
+                  disabled={Boolean(qualifying)}
+                  onClick={() => handleQualify(areaFiltered)}
+                >
+                  {qualifying || "⚡ Qualify leads"}
+                </button>
                 <button
                   className="ghost"
                   onClick={() =>
@@ -140,6 +176,11 @@ export default function App() {
                     <a href={r.mapsUrl} target="_blank" rel="noreferrer">
                       {r.name}
                     </a>
+                    {r.tier && (
+                      <span className={`tier tier-${r.tier.toLowerCase()}`}>
+                        {r.tier} · {r.score}
+                      </span>
+                    )}
                     {r.rating != null && (
                       <span className="rating">
                         ★ {r.rating} <small>({r.reviews})</small>
@@ -154,10 +195,25 @@ export default function App() {
                         🌐 Website
                       </a>
                     )}
+                    {r.signals?.instagram && (
+                      <a
+                        href={`https://instagram.com/${r.signals.instagram}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        📸 @{r.signals.instagram}
+                      </a>
+                    )}
+                    {r.tier && (
+                      <a href={adLibraryUrl(r.name)} target="_blank" rel="noreferrer">
+                        📣 Ad Library
+                      </a>
+                    )}
                     {r.status && r.status !== "OPERATIONAL" && (
                       <span className="closed">{r.status}</span>
                     )}
                   </div>
+                  {r.why && <div className="why">{r.why}</div>}
                 </div>
               ))}
             </div>

@@ -236,3 +236,20 @@ button.ghost {
   color: var(--muted);
   text-align: center;
 }
+
+.tier {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.tier-hot { background: #4a1d1d; color: #ff9f7f; }
+.tier-warm { background: #4a3d1d; color: #ffd27f; }
+.tier-cold { background: #26303a; color: var(--muted); }
+
+.why {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}

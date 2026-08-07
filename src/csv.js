@@ -8,6 +8,12 @@ export function toCSV(rows) {
     "Website",
     "Status",
     "Maps URL",
+    "Tier",
+    "Score",
+    "Storefront",
+    "Products",
+    "Instagram",
+    "Ad tags",
   ];
   const escape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = [headers.join(",")];
@@ -22,6 +28,14 @@ export function toCSV(rows) {
         r.website,
         r.status,
         r.mapsUrl,
+        r.tier,
+        r.score,
+        r.signals?.platform,
+        r.signals?.products,
+        r.signals?.instagram,
+        [r.signals?.metaPixel && "meta", r.signals?.googleAds && "google"]
+          .filter(Boolean)
+          .join(" "),
       ]
         .map(escape)
         .join(",")
